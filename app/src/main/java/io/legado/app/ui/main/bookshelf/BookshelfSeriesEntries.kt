@@ -1,5 +1,24 @@
 package io.legado.app.ui.main.bookshelf
 
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
+
+/** 复用不可变列表的未改动部分，只移动起止位置之间的书。 */
+internal fun moveShelfBook(
+    books: List<BookUiItem>,
+    from: Int,
+    to: Int,
+): PersistentList<BookUiItem> {
+    val builder = books.toPersistentList().builder()
+    if (from < to) {
+        for (i in from until to) builder[i] = books[i + 1]
+    } else {
+        for (i in from downTo to + 1) builder[i] = books[i - 1]
+    }
+    builder[to] = books[from]
+    return builder.build()
+}
+
 /**
  * 书架网格里的一个渲染项：单本、折叠后的系列，或系列展开后的面板。
  *
@@ -53,8 +72,12 @@ internal fun buildBookshelfEntries(
     seriesCovers: Map<String, String> = emptyMap(),
     expandedSeries: String? = null,
 ): List<BookshelfEntry> {
-    if (!collapseSeries) {
-        return books.map { BookshelfEntry.Single(it) }
+    // 拖动时每跨过一本书都会产生新的顺序，只为网格实际访问的项创建包装。
+    if (!collapseSeries || books.none { !it.book.seriesId.isNullOrBlank() }) {
+        return object : AbstractList<BookshelfEntry>(), RandomAccess {
+            override val size: Int get() = books.size
+            override fun get(index: Int) = BookshelfEntry.Single(books[index])
+        }
     }
     val membersBySeries = books
         .filter { !it.book.seriesId.isNullOrBlank() }

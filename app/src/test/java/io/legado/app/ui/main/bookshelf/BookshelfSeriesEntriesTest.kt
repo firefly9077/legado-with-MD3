@@ -41,6 +41,36 @@ class BookshelfSeriesEntriesTest {
     )
 
     @Test
+    fun `drag within a large shelf preserves snapshots and matches remove then insert`() {
+        val original = List(1025) { bookUi(it.toString()) }
+        val expected = original.toMutableList()
+        var books: List<BookUiItem> = original
+        for ((from, to) in listOf(1024 to 0, 31 to 32, 33 to 30, 500 to 500, 1 to 1024)) {
+            expected.add(to, expected.removeAt(from))
+            books = moveShelfBook(books, from, to)
+            assertEquals(expected, books)
+        }
+        assertEquals("0", original.first().book.name)
+        assertEquals("1024", original.last().book.name)
+    }
+
+    @Test
+    fun `reordering only wraps the entries requested by the grid`() {
+        var reads = 0
+        val books = object : AbstractList<BookUiItem>() {
+            override val size = 10000
+            override fun get(index: Int): BookUiItem {
+                reads++
+                return bookUi(index.toString())
+            }
+        }
+        val entries = buildBookshelfEntries(books, collapseSeries = false)
+        assertEquals(0, reads)
+        assertEquals("book:url:8000", entries[8000].key)
+        assertEquals(1, reads)
+    }
+
+    @Test
     fun `collapse off keeps every book single in original order`() {
         val books = listOf(
             bookUi("A1", seriesId = "A", seriesOrder = 0),

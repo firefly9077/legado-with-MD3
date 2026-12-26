@@ -38,11 +38,11 @@ data class ReaderSelection(
 ) {
     // Title offsets and body offsets are independent. Document order puts the title first
     // and the body after it; the chapter is the outermost key.
-    private val forward: Boolean
-        get() = comparePosition(
-            chapterIndex, anchorIsTitle, anchor,
-            focusChapterIndex, focusIsTitle, focus,
-        ) <= 0
+    // 每个选区不可变，拖动生成新选区时只判断一次方向。
+    private val forward = comparePosition(
+        chapterIndex, anchorIsTitle, anchor,
+        focusChapterIndex, focusIsTitle, focus,
+    ) <= 0
     val startChapterIndex: Int get() = if (forward) chapterIndex else focusChapterIndex
     val endChapterIndex: Int get() = if (forward) focusChapterIndex else chapterIndex
     private val startIsTitle: Boolean get() = if (forward) anchorIsTitle else focusIsTitle
@@ -138,13 +138,16 @@ data class ReaderSelection(
      * glyphs. Pages from neighbouring chapters are included when the selection spans them.
      */
     fun selectedText(pages: List<ReaderPage>): String {
+        val chapters = startChapterIndex..endChapterIndex
         val ordered = pages.asSequence()
+            .filter { it.id.chapterIndex in chapters }
             .flatMap { page ->
+                val chapter = page.id.chapterIndex
                 page.elements.asSequence()
                     .filterIsInstance<ReaderElement.Text>()
-                    .map { page.id.chapterIndex to it }
+                    .filter { contains(it, chapter) }
+                    .map { chapter to it }
             }
-            .filter { (chapter, text) -> contains(text, chapter) }
             .distinctBy { (chapter, text) ->
                 Triple(chapter, text.emphasized, text.chapterPosition) to text.value
             }
@@ -152,7 +155,8 @@ data class ReaderSelection(
             .toList()
         return buildString {
             var previous: Pair<Int, ReaderElement.Text>? = null
-            ordered.forEach { (chapter, text) ->
+            ordered.forEach { current ->
+                val (chapter, text) = current
                 previous?.let { (priorChapter, prior) ->
                     if (priorChapter != chapter ||
                         prior.emphasized != text.emphasized ||
@@ -161,16 +165,21 @@ data class ReaderSelection(
                     ) append('\n')
                 }
                 append(text.value)
-                previous = chapter to text
+                previous = current
             }
         }
     }
 
-    fun bounds(page: ReaderPage): List<ReaderRect> = page.elements
-        .filterIsInstance<ReaderElement.Text>()
-        .filter { contains(it, page.id.chapterIndex) }
-        .sortedWith(documentOrder)
-        .map(ReaderElement.Text::bounds)
+    fun bounds(page: ReaderPage): List<ReaderRect> {
+        val chapter = page.id.chapterIndex
+        if (chapter !in startChapterIndex..endChapterIndex) return emptyList()
+        val selected = mutableListOf<ReaderElement.Text>()
+        for (element in page.elements) {
+            if (element is ReaderElement.Text && contains(element, chapter)) selected.add(element)
+        }
+        selected.sortWith(documentOrder)
+        return selected.map(ReaderElement.Text::bounds)
+    }
 
     private companion object {
         val documentOrder = compareBy<ReaderElement.Text> { !it.emphasized }.thenBy { it.chapterPosition }
@@ -206,8 +215,7 @@ object ReaderSelectionPolicy {
      */
     fun snapToText(page: ReaderPage, x: Float, y: Float): ReaderElement.Text? {
         (page.elementAt(x, y) as? ReaderElement.Text)?.let { return it }
-        val textElements = page.elements.filterIsInstance<ReaderElement.Text>()
-        if (textElements.isEmpty()) return null
+        val textElements = page.elements.asSequence().filterIsInstance<ReaderElement.Text>()
         fun verticalDistance(bounds: ReaderRect): Float =
             (y - bounds.bottom).coerceAtLeast(0f).coerceAtLeast(bounds.top - y)
         val nearest = textElements.minByOrNull { verticalDistance(it.bounds) } ?: return null

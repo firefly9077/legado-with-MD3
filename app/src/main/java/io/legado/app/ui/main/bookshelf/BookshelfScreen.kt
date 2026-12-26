@@ -2100,13 +2100,13 @@ fun BookshelfPage(
                 items = entries,
                 key = { _, entry -> entry.key },
                 // 展开面板独占一整行，做到「在书架里就地打开文件夹」
-                span = { _, entry ->
-                    if (entry is BookshelfEntry.SeriesPanel) {
-                        GridItemSpan(maxLineSpan)
-                    } else {
-                        GridItemSpan(1)
+                span = if (collapseSeries && expandedSeriesName != null) {
+                    { _, entry ->
+                        if (entry is BookshelfEntry.SeriesPanel) GridItemSpan(maxLineSpan)
+                        else GridItemSpan(1)
                     }
-                },
+                } else null,
+                contentType = { _, entry -> entry::class },
             ) { index, entry ->
                 if (entry is BookshelfEntry.SeriesPanel) {
                     val panelSeries = entry.series

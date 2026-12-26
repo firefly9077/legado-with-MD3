@@ -2286,7 +2286,10 @@ class ReadBookController(
         _composeSelectionCancels.tryEmit(Unit)
     }
 
-    suspend fun getActionMenuItems(): List<ActionMenuItem> = withContext(IO) {
+    suspend fun getActionMenuItems(): List<ActionMenuItem> =
+        cachedActionMenuItems ?: loadActionMenuItems()
+
+    private suspend fun loadActionMenuItems(): List<ActionMenuItem> = withContext(IO) {
         menuMutex.withLock {
             cachedActionMenuItems?.let { return@withContext it }
 
@@ -2378,7 +2381,9 @@ class ReadBookController(
 
     private fun List<ActionMenuItem>.forSelection(includesTitle: Boolean): List<ActionMenuItem> =
         if (includesTitle) {
-            filterNot { it.id in setOf(R.id.menu_mark, R.id.menu_ai_clean, R.id.menu_ai_rewrite) }
+            filterNot {
+                it.id == R.id.menu_mark || it.id == R.id.menu_ai_clean || it.id == R.id.menu_ai_rewrite
+            }
         } else {
             this
         }

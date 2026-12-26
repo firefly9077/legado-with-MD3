@@ -35,6 +35,8 @@ val versionMinor = versionProps["VERSION_MINOR"]?.toString()?.toInt() ?: 0
 val versionPatch = versionProps["VERSION_PATCH"]?.toString()?.toInt() ?: 0
 val appName = "legado"
 val projectVersionName = "$versionMajor.$versionMinor.$versionPatch"
+// 本地定制包沿用早期 APK 的安装标识和密钥，代码和资源仍走 release 优化。
+val customInstall = providers.gradleProperty("customInstall").map(String::toBoolean).getOrElse(false)
 val enableAbiSplits = providers.gradleProperty("enableAbiSplits")
     .map(String::toBoolean)
     .getOrElse(true)
@@ -126,7 +128,11 @@ android {
 
     buildTypes {
         getByName("release") {
-            if (project.hasProperty("RELEASE_STORE_FILE")) {
+            if (customInstall) {
+                applicationIdSuffix = ".debug"
+                signingConfig = signingConfigs.getByName("debug")
+                versionNameSuffix = "-custom3"
+            } else if (project.hasProperty("RELEASE_STORE_FILE")) {
                 signingConfig = signingConfigs.getByName("myConfig")
             }
             manifestPlaceholders["app_name"] = "@string/app_name"
@@ -202,6 +208,9 @@ android {
     }
 
     sourceSets {
+        if (customInstall) {
+            getByName("release").baselineProfiles.directories.add("src/appRelease/generated/baselineProfiles")
+        }
         if (buildLocalWeb) {
             getByName("main").assets.directories.apply {
                 clear()

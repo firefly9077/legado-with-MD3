@@ -44,7 +44,6 @@ import io.legado.app.service.CacheBookService
 import io.legado.app.ui.config.themeConfig.TagColorPair
 import io.legado.app.utils.GSON
 import io.legado.app.utils.eventBus.FlowEventBus
-import io.legado.app.utils.move
 import io.legado.app.utils.onEachParallel
 import io.legado.app.utils.postEvent
 import kotlinx.collections.immutable.ImmutableList
@@ -343,45 +342,6 @@ class BookshelfViewModel(
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val selectedGroupBooksFlow: SharedFlow<SelectedGroupBooksState> = groupIdFlow
-        .flatMapLatest { groupId ->
-            val effectiveSortFlow = combine(groupsFlow, sortConfigFlow) { groups, sortConfig ->
-                val group = groups.find { it.groupId == groupId }
-                LocalBookshelfSort.resolveEffectiveSort(group?.bookSort, sortConfig.sort)
-            }.distinctUntilChanged()
-            val booksWithMetricsFlow = bookshelfRepository.flowBooksWithLocalMetrics(
-                booksFlow = bookRepository.flowBookShelfByGroup(groupId),
-                effectiveSortFlow = effectiveSortFlow,
-            )
-            combine(
-                booksWithMetricsFlow,
-                groupsFlow,
-                sortConfigFlow,
-                privateMarkersFlow,
-            ) { (list, localMetrics), groups, sortConfig, markers ->
-                val group = groups.find { it.groupId == groupId }
-                val books = bookshelfRepository.sortBooks(
-                    list = list,
-                    group = group,
-                    sort = sortConfig.sort,
-                    sortOrder = sortConfig.sortOrder,
-                    localMetrics = localMetrics,
-                )
-                SelectedGroupBooksState(
-                    groupId = groupId,
-                    books = books.map { it.toUiItem(markers.isPrivate(it)) },
-                    sortConfig = sortConfig
-                )
-            }
-        }.distinctUntilChanged()
-        .flowOn(Dispatchers.Default)
-        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
-
-    val booksFlow: Flow<List<BookUiItem>> = selectedGroupBooksFlow
-        .map { it.books }
-        .distinctUntilChanged()
-
-    @OptIn(ExperimentalCoroutinesApi::class)
     private val allGroupBooksImmutableFlow: Flow<ImmutableMap<Long, ImmutableList<BookUiItem>>> =
         combine(groupsFlow, sortConfigFlow, privateMarkersFlow) { groups, sortConfig, markers ->
             Triple(groups, sortConfig, markers)
@@ -413,6 +373,36 @@ class BookshelfViewModel(
             }
         }.distinctUntilChanged()
             .flowOn(Dispatchers.Default)
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    // 页面已经订阅了所有显示分组。切换时复用同一份排序结果，包括空分组。
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val selectedGroupBooksFlow = combine(
+        groupIdFlow, allGroupBooksImmutableFlow, sortConfigFlow
+    ) { groupId, groups, sortConfig ->
+        Triple(groupId, groups[groupId], sortConfig)
+    }.distinctUntilChanged().flatMapLatest { (groupId, cached, config) ->
+        if (cached != null) return@flatMapLatest flowOf(SelectedGroupBooksState(groupId, cached, config))
+        // 保存的分组可能已隐藏，保留原有的独立加载路径。
+        bookshelfRepository.flowBooksWithLocalMetrics(
+            booksFlow = bookRepository.flowBookShelfByGroup(groupId),
+            effectiveSort = config.sort,
+        ).combine(privateMarkersFlow) { (list, metrics), markers ->
+            val sorted = bookshelfRepository.sortBooks(
+                list = list,
+                group = null,
+                sort = config.sort,
+                sortOrder = config.sortOrder,
+                localMetrics = metrics,
+            )
+            SelectedGroupBooksState(groupId, sorted.map { it.toUiItem(markers.isPrivate(it)) }, config)
+        }
+    }.flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    val booksFlow: Flow<List<BookUiItem>> = selectedGroupBooksFlow
+        .map { it.books }
+        .distinctUntilChanged()
 
     private val selectedBooksStateFlow: Flow<SelectedBooksState> = combine(
         selectedGroupBooksFlow,
@@ -438,6 +428,8 @@ class BookshelfViewModel(
             sortConfig = selectedGroup.sortConfig
         )
     }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
 
     private val visibleBooksFlow: Flow<List<BookUiItem>> = selectedBooksStateFlow
         .map { it.visibleBooks }
@@ -451,6 +443,7 @@ class BookshelfViewModel(
         selectedBookUrlsFlow,
         visibleBooksFlow
     ) { selectedBookUrls, visibleBooks ->
+        if (selectedBookUrls.isEmpty()) return@combine emptySet<String>()
         val visibleBookUrls = visibleBooks.mapTo(hashSetOf()) { it.book.bookUrl }
         selectedBookUrls.intersect(visibleBookUrls)
     }.distinctUntilChanged()
@@ -742,14 +735,14 @@ class BookshelfViewModel(
         contentUiState,
         bookshelfSettings,
         appShellSettingsGateway.settings,
-        themeSettingsGateway.settings,
+        themeSettingsGateway.settings.map { it to parseTagColors(it.customTagColorsJson) },
         pendingUploadUrlFlow,
-    ) { state, settings, appShellSettings, themeSettings, pendingUploadUrl ->
+    ) { state, settings, appShellSettings, (themeSettings, tagColors), pendingUploadUrl ->
         state.copy(
             settings = settings,
             useRaisedBottomInset = appShellSettings.useFloatingBottomBar || themeSettings.enableBlur,
             enableCustomTagColors = themeSettings.enableCustomTagColors,
-            customTagColors = parseTagColors(themeSettings.customTagColorsJson),
+            customTagColors = tagColors,
             themeColor = themeSettings.themeColor,
             pendingUploadUrl = pendingUploadUrl,
         )
@@ -1242,9 +1235,7 @@ class BookshelfViewModel(
         if (fromIndex == toIndex) return
         val sourceBooks = draggingBooksFlow.value ?: fallbackBooks
         if (fromIndex !in sourceBooks.indices || toIndex !in sourceBooks.indices) return
-        draggingBooksFlow.value = sourceBooks.toMutableList().apply {
-            move(fromIndex, toIndex)
-        }
+        draggingBooksFlow.value = moveShelfBook(sourceBooks, fromIndex, toIndex)
     }
 
     fun finishDraggingBooks() {
@@ -1266,7 +1257,9 @@ class BookshelfViewModel(
             return
         }
         val pending = pendingSavedBooksFlow.value ?: return
-        if (books.map { it.book.bookUrl } == pending.map { it.book.bookUrl }) {
+        if (books.size == pending.size &&
+            books.indices.all { books[it].book.bookUrl == pending[it].book.bookUrl }
+        ) {
             pendingSavedBooksFlow.value = null
         }
     }

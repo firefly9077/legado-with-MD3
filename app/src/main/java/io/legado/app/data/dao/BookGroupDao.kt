@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookGroupDao {
-    @Query("UPDATE books SET `order` = :position WHERE bookUrl = :url")
+    @Query("UPDATE books SET `order` = :position WHERE bookUrl = :url AND `order` != :position")
     fun setShelfPosition(url: String, position: Int)
 
-    @Query("UPDATE book_groups SET bookSort = 3 WHERE groupId = :groupId")
+    @Query("UPDATE book_groups SET bookSort = 3 WHERE groupId = :groupId AND bookSort != 3")
     fun useManualSort(groupId: Long)
 
     @androidx.room.Transaction
