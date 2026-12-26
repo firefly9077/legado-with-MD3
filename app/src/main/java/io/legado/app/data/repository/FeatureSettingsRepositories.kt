@@ -152,6 +152,7 @@ class BackupSettingsRepository : BackupSettingsGateway {
 
 internal fun Preferences.toDownloadCacheSettings(): DownloadCacheSettings =
     DownloadCacheSettings(
+        coverCacheLimitMb = (compatDsInt(PreferKey.coverCacheLimitMb) ?: 100).coerceIn(20, 4096),
         bitmapCacheSize = compatDsInt(PreferKey.bitmapCacheSize) ?: 50,
         imageRetainNum = compatDsInt(PreferKey.imageRetainNum) ?: 0,
         preDownloadNum = compatDsInt(PreferKey.preDownloadNum) ?: 10,
@@ -167,6 +168,7 @@ internal fun Preferences.toDownloadCacheSettings(): DownloadCacheSettings =
     )
 
 internal fun DownloadCacheSettings.toPrefMap(): Map<String, Any?> = mapOf(
+    PreferKey.coverCacheLimitMb to coverCacheLimitMb,
     PreferKey.bitmapCacheSize to bitmapCacheSize,
     PreferKey.imageRetainNum to imageRetainNum,
     PreferKey.preDownloadNum to preDownloadNum,

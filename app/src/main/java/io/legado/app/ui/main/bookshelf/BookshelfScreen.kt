@@ -1122,8 +1122,6 @@ fun BookshelfScreen(
                                             ?: persistentListOf()
                                         val canReorderBooks = isEditMode &&
                                                 !uiState.isSearch &&
-                                                (group.bookSort.takeIf { it >= 0 }
-                                                    ?: uiState.bookshelfSort) == 3 &&
                                                 isSelectedGroup
                                         BookshelfPage(
                                             gridState = groupGridStates.getValue(group.groupId),
@@ -2061,6 +2059,9 @@ fun BookshelfPage(
         } else {
             null
         }
+        val outlineColor = LegadoTheme.colorScheme.primary
+        val outlineAuthors = isGridMode && !uiState.isSearch &&
+            uiState.groups.any { it.groupId == sharedCoverGroupId && it.aggregateAuthors }
         FastScrollLazyVerticalGrid(
             columns = gridCells,
             state = gridState,
@@ -2071,6 +2072,11 @@ fun BookshelfPage(
                     testTagsAsResourceId = true
                 }
                 .testTag("bookshelf_list")
+                .then(
+                    if (outlineAuthors) Modifier.authorOutlines(
+                        gridState, entries, uiState, outlineColor
+                    ) else Modifier
+                )
                 .then(
                     with(sharedTransitionScope) {
                         if (this != null) Modifier.skipToLookaheadSize() else Modifier
@@ -2213,7 +2219,7 @@ fun BookshelfPage(
                 )
                 ReorderableItem(
                     state = reorderableState,
-                    key = bookUi.book.bookUrl,
+                    key = entry.key,
                     enabled = canReorderBooks
                 ) { isDragging ->
                     val bookLocked = uiState.isBookLocked(bookUi)

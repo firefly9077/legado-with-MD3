@@ -128,6 +128,7 @@ object PreferKey {
     const val syncBookProgressPlus = "syncBookProgressPlus"
     const val cronet = "Cronet"
     const val antiAlias = "antiAlias"
+    const val coverCacheLimitMb = "coverCacheLimitMb"
     const val bitmapCacheSize = "bitmapCacheSize"
     const val imageRetainNum = "imageRetainNum"
     const val preDownloadNum = "preDownloadNum"

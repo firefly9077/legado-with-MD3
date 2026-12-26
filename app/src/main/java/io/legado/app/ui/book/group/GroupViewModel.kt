@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 
 class GroupViewModel(
     application: Application,
+    val shelfSettings: io.legado.app.domain.gateway.BookshelfSettingsGateway,
     private val bookGroupRepository: BookGroupRepository,
     private val bookGroupMutationGateway: BookGroupMutationGateway,
 ) : BaseViewModel(application) {
@@ -38,6 +39,7 @@ class GroupViewModel(
         isPrivate: Boolean,
         cover: String?,
         pattern: String? = null,
+        aggregateAuthors: Boolean = false,
         onError: ((Throwable) -> Unit)? = null,
         onSuccess: () -> Unit
     ) {
@@ -51,6 +53,7 @@ class GroupViewModel(
                         isPrivate = isPrivate,
                         cover = cover,
                         pattern = pattern,
+                        aggregateAuthors = aggregateAuthors,
                     )
                 )
                 onSuccess()
@@ -128,6 +131,7 @@ class GroupViewModel(
         show = show,
         bookSort = bookSort,
         isPrivate = isPrivate,
+        aggregateAuthors = aggregateAuthors,
     )
 
     private fun TagGroupRule.toUpdate() = TagGroupRuleUpdate(

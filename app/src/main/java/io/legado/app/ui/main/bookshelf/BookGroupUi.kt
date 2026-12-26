@@ -12,7 +12,8 @@ data class BookGroupUi(
     val enableRefresh: Boolean,
     val show: Boolean,
     val bookSort: Int,
-    val isPrivate: Boolean
+    val isPrivate: Boolean,
+    val aggregateAuthors: Boolean = false
 )
 
 fun BookGroup.toBookGroupUi() = BookGroupUi(
@@ -23,5 +24,6 @@ fun BookGroup.toBookGroupUi() = BookGroupUi(
     enableRefresh = enableRefresh,
     show = show,
     bookSort = bookSort,
-    isPrivate = isPrivate
+    isPrivate = isPrivate,
+    aggregateAuthors = aggregateAuthors
 )

@@ -87,6 +87,15 @@ fun DownloadCacheConfigScreen(
                             }
                         )
                     }
+                    SliderSettingItem(
+                        title = "封面缓存上限",
+                        description = "持久封面文件，20–4096 MB。缩小时会清理较早的封面，网络缓存另计。",
+                        value = settings.coverCacheLimitMb.toFloat(),
+                        defaultValue = 100f,
+                        valueRange = 20f..4096f,
+                        valueLabel = { it.toInt().toString() + " MB" },
+                        onValueChange = { onIntent(DownloadCacheConfigIntent.SetCoverLimit(it.toInt())) }
+                    )
                     SearchableSetting("download.manga_cache") {
                         ClickableSettingItem(
                             title = stringResource(R.string.manga_cache),

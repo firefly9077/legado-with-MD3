@@ -22,7 +22,7 @@ internal fun isDefaultCoverPath(path: String?): Boolean =
  * - CoverInterceptor 命中时直接改写请求为本地文件，完全跳过规则解析与网络，
  *   重启加载、编辑页重载封面都不再执行书源脚本。
  * - 封面链接真的变化（换源/刷新详情）时 key 变化，自动回退到解析+网络路径。
- * - 总量上限 100MB，LRU 修剪到 80MB；单文件上限 20MB。
+ * - 默认上限 100MB，按写入时间修剪到 90%；单文件上限 20MB。
  * - 设置 → 下载与缓存 → “清除封面缓存”会连同本目录一起清空（见 HttpHelper.clearHttpCache）。
  */
 object CoverFileCache {
@@ -33,12 +33,12 @@ object CoverFileCache {
     }
 
     private const val MAX_CACHE_FILE_BYTES = 20L * 1024 * 1024        // 单封面 20MB 上限
-    private const val CACHE_MAX_BYTES = 100L * 1024L * 1024L          // 总量 100MB 上限
-    private const val CACHE_TRIM_TO_BYTES = 80L * 1024L * 1024L       // 修剪目标 80MB
-    private const val TRIM_INTERVAL_MS = 30 * 60 * 1000L              // 修剪节流 30 分钟
+    private val limitMb: Int
+        get() = org.koin.core.context.GlobalContext.get()
+            .get<io.legado.app.domain.gateway.DownloadCacheSettingsGateway>().currentSettings.coverCacheLimitMb
 
-    @Volatile
-    private var lastTrimTime = 0L
+    private var estimatedBytes: Long? = null
+    fun sizeBytes(): Long = cacheDir.listFiles()?.sumOf { it.length() } ?: 0L
 
     fun fileFor(keyUrl: String): File =
         File(cacheDir, MD5Utils.md5Encode(keyUrl) + ".img")
@@ -86,6 +86,7 @@ object CoverFileCache {
     }
 
     /** 原子写入：先写 tmp 再 rename，避免滚动并发读到半截文件；bookUrl 非空时同步更新别名 */
+    @Synchronized
     fun write(keyUrl: String, bytes: ByteArray, bookUrl: String? = null) {
         if (bytes.isEmpty() || bytes.size.toLong() > MAX_CACHE_FILE_BYTES) return
         val file = fileFor(keyUrl)
@@ -106,11 +107,16 @@ object CoverFileCache {
                 // 别名写失败不影响主缓存
             }
         }
-        maybeTrim()
+        val limit = limitMb
+        val estimate = estimatedBytes?.plus(bytes.size + 64L) ?: sizeBytes()
+        estimatedBytes = estimate
+        if (estimate > limit * 1024L * 1024L) trim(limit)
     }
 
     /** 设置页"清除封面缓存"调用 */
+    @Synchronized
     fun clear() {
+        estimatedBytes = null
         try {
             cacheDir.deleteRecursively()
             cacheDir.mkdirs()
@@ -119,22 +125,18 @@ object CoverFileCache {
         }
     }
 
-    /** 按 lastModified 做 LRU 清理，防止常年累积占满存储 */
-    private fun maybeTrim() {
-        val now = System.currentTimeMillis()
-        if (now - lastTrimTime < TRIM_INTERVAL_MS) return
-        lastTrimTime = now
-        try {
-            val files = cacheDir.listFiles()?.toList() ?: return
-            var total = files.sumOf { it.length() }
-            if (total <= CACHE_MAX_BYTES) return
-            files.sortedBy { it.lastModified() }.forEach { f ->
-                if (total <= CACHE_TRIM_TO_BYTES) return
-                total -= f.length()
-                f.delete()
+    @Synchronized
+    fun trim(limitMb: Int) {
+        val limit = limitMb.coerceIn(20, 4096) * 1024L * 1024L
+        val files = cacheDir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total > limit) {
+            for (file in files.sortedBy { it.lastModified() }) {
+                if (total <= limit * 9 / 10) break
+                val bytes = file.length()
+                if (file.delete()) total -= bytes
             }
-        } catch (e: Exception) {
-            // 清理失败不影响图片加载
         }
+        estimatedBytes = total
     }
 }

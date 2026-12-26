@@ -9,4 +9,5 @@ data class DownloadCacheSettings(
     val cacheBookThreadCount: Int = 16,
     val userAgent: String = "",
     val cronetEnabled: Boolean = false,
+    val coverCacheLimitMb: Int = 100,
 )

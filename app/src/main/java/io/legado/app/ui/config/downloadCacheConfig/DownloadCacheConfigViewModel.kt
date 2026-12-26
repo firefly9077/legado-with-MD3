@@ -41,6 +41,12 @@ class DownloadCacheConfigViewModel(
 
     fun onIntent(intent: DownloadCacheConfigIntent) {
         when (intent) {
+            is DownloadCacheConfigIntent.SetCoverLimit -> viewModelScope.launch(Dispatchers.IO) {
+                val limit = intent.mb.coerceIn(20, 4096)
+                settingsGateway.update { it.copy(coverCacheLimitMb = limit) }
+                io.legado.app.help.coil.CoverFileCache.trim(limit)
+                loadCacheSizes()
+            }
             is DownloadCacheConfigIntent.SetThreadCount ->
                 update { it.copy(threadCount = intent.value) }
             is DownloadCacheConfigIntent.SetCacheBookThreadCount -> {
@@ -79,7 +85,7 @@ class DownloadCacheConfigViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update {
                 it.copy(
-                    coverCacheSizeMb = getHttpCacheSize(HttpCacheType.COVER) / (1024.0 * 1024.0),
+                    coverCacheSizeMb = io.legado.app.help.coil.CoverFileCache.sizeBytes() / (1024.0 * 1024.0),
                     mangaCacheSizeMb = getHttpCacheSize(HttpCacheType.MANGA) / (1024.0 * 1024.0),
                 )
             }

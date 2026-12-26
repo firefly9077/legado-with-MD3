@@ -443,16 +443,8 @@ class BookshelfViewModel(
         .map { it.visibleBooks }
         .distinctUntilChanged()
 
-    private val selectedGroupCanReorderFlow = combine(
-        isEditModeFlow,
-        searchModeFlow,
-        groupIdFlow,
-        groupsFlow,
-        sortConfigFlow
-    ) { isEditMode, isSearchMode, groupId, groups, sortConfig ->
-        val group = groups.find { it.groupId == groupId }
-        val bookSort = group?.bookSort?.takeIf { it >= 0 } ?: sortConfig.sort
-        isEditMode && !isSearchMode && bookSort == 3
+    private val selectedGroupCanReorderFlow = combine(isEditModeFlow, searchModeFlow) { edit, search ->
+        edit && !search
     }.distinctUntilChanged()
 
     private val selectedVisibleBookUrlsFlow = combine(
@@ -1180,17 +1172,11 @@ class BookshelfViewModel(
     fun saveBookOrder(reorderedBooks: List<BookUiItem>) {
         if (reorderedBooks.isEmpty()) return
         val isDescending = bookshelfSettings.value.bookshelfSortOrder == 1
-        val maxOrder = reorderedBooks.size
+        val groupId = groupIdFlow.value
         execute {
-            val updates = reorderedBooks.mapIndexedNotNull { index, bookUi ->
-                bookRepository.getBook(bookUi.book.bookUrl)?.apply {
-                    order = if (isDescending) maxOrder - index else index + 1
-                }
-            }
-            if (updates.isNotEmpty()) {
-                bookRepository.update(*updates.toTypedArray())
-            }
+            bookGroupRepository.saveShelfOrder(groupId, reorderedBooks.map { it.book.bookUrl }, isDescending)
         }.onError {
+            if (pendingSavedBooksFlow.value === reorderedBooks) pendingSavedBooksFlow.value = null
             showMessage("排序保存失败\n${it.localizedMessage}")
         }
     }
@@ -1245,7 +1231,10 @@ class BookshelfViewModel(
         enqueueTocUpdate(list.map { it.book }, resetRefreshWhenIdle = true)
     }
 
+    private var dragStart: List<BookUiItem>? = null
+
     fun startDraggingBooks(books: List<BookUiItem>) {
+        dragStart = books
         draggingBooksFlow.value = books
     }
 
@@ -1260,6 +1249,12 @@ class BookshelfViewModel(
 
     fun finishDraggingBooks() {
         val reorderedUiBooks = draggingBooksFlow.value ?: return
+        val original = dragStart
+        dragStart = null
+        if (original == reorderedUiBooks) {
+            draggingBooksFlow.value = null
+            return
+        }
         pendingSavedBooksFlow.value = reorderedUiBooks
         draggingBooksFlow.value = null
         saveBookOrder(reorderedUiBooks)
@@ -1277,6 +1272,7 @@ class BookshelfViewModel(
     }
 
     private fun clearDragState() {
+        dragStart = null
         draggingBooksFlow.value = null
         pendingSavedBooksFlow.value = null
     }

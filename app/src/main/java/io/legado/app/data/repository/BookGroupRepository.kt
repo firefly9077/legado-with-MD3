@@ -6,6 +6,11 @@ import kotlinx.coroutines.flow.Flow
 
 class BookGroupRepository(private val bookGroupDao: BookGroupDao) {
 
+    suspend fun saveShelfOrder(groupId: Long, urls: List<String>, descending: Boolean) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            bookGroupDao.saveShelfOrder(groupId, urls, descending)
+        }
+
     fun flowAll(): Flow<List<BookGroup>> {
         return bookGroupDao.flowAll()
     }

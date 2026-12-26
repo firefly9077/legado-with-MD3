@@ -27,6 +27,7 @@ class BookGroupMutationRepository(
                 bookSort = group.bookSort,
                 enableRefresh = group.enableRefresh,
                 isPrivate = group.isPrivate,
+                aggregateAuthors = group.aggregateAuthors,
                 order = groupDao.maxOrder.plus(1),
             )
 
@@ -112,6 +113,7 @@ class BookGroupMutationRepository(
         show = show,
         bookSort = bookSort,
         isPrivate = isPrivate,
+        aggregateAuthors = aggregateAuthors,
     )
 
     private fun TagGroupRuleUpdate.toEntity(id: Long = this.id) = TagGroupRule(

@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.group
 
+import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +105,11 @@ fun GroupEditContent(
 ) {
     val context = LocalContext.current
     var groupName by remember(group) { mutableStateOf(group?.groupName ?: "") }
+    val shelf by viewModel.shelfSettings.settings.collectAsState(viewModel.shelfSettings.currentSettings)
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val grid = (if (landscape) shelf.bookshelfLayoutModeLandscape else shelf.bookshelfLayoutModePortrait) != 0
+    var aggregateAuthors by remember(group) { mutableStateOf(group?.aggregateAuthors ?: false) }
     var enableRefresh by remember(group) { mutableStateOf(group?.enableRefresh ?: true) }
     var isPrivate by remember(group) { mutableStateOf(group?.isPrivate ?: false) }
     var showDisablePrivateDialog by remember(group) { mutableStateOf(false) }
@@ -199,6 +205,15 @@ fun GroupEditContent(
             onCheckedChange = { enableRefresh = it }
         )
 
+        Spacer(modifier = Modifier.height(8.dp))
+        CompactSwitchSettingItem(
+            title = "作者聚合",
+            description = if (grid) "框出相邻的同作者书籍，保留当前顺序" else "切换到网格模式后可设置",
+            checked = grid && aggregateAuthors,
+            enabled = grid,
+            onCheckedChange = { if (grid) aggregateAuthors = it }
+        )
+
         if (canSetPrivate) {
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -262,7 +277,8 @@ fun GroupEditContent(
                                 cover = coverPath,
                                 bookSort = selectedSortIndex,
                                 enableRefresh = enableRefresh,
-                                isPrivate = isPrivate
+                                isPrivate = isPrivate,
+                                aggregateAuthors = aggregateAuthors
                             ),
                             ruleToSave = ruleToSave,
                             ruleToDelete = ruleToDelete,
@@ -279,6 +295,7 @@ fun GroupEditContent(
                             enableRefresh,
                             isPrivate,
                             coverPath,
+                            aggregateAuthors = aggregateAuthors,
                             pattern = pattern.takeIf { showPattern && it.isNotBlank() },
                             onError = { error ->
                                 isSaving = false

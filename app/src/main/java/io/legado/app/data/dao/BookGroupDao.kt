@@ -11,6 +11,20 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookGroupDao {
+    @Query("UPDATE books SET `order` = :position WHERE bookUrl = :url")
+    fun setShelfPosition(url: String, position: Int)
+
+    @Query("UPDATE book_groups SET bookSort = 3 WHERE groupId = :groupId")
+    fun useManualSort(groupId: Long)
+
+    @androidx.room.Transaction
+    fun saveShelfOrder(groupId: Long, urls: List<String>, descending: Boolean) {
+        urls.forEachIndexed { index, url ->
+            setShelfPosition(url, if (descending) urls.size - index else index + 1)
+        }
+        useManualSort(groupId)
+    }
+
 
     @Query("select * from book_groups where groupId = :id")
     fun getByID(id: Long): BookGroup?

@@ -24,7 +24,9 @@ data class BookGroup(
     @ColumnInfo(defaultValue = "-1")
     var bookSort: Int = -1,
     @ColumnInfo(defaultValue = "0")
-    var isPrivate: Boolean = false
+    var isPrivate: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    var aggregateAuthors: Boolean = false
 ) : Parcelable {
 
     companion object {
@@ -85,6 +87,7 @@ data class BookGroup(
                     && other.show == show
                     && other.order == order
                     && other.isPrivate == isPrivate
+                    && other.aggregateAuthors == aggregateAuthors
         }
         return false
     }
