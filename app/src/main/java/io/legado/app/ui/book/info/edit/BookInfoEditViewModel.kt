@@ -46,6 +46,7 @@ data class BookInfoEditUiState(
     val kindList: List<String> = emptyList(),
     val originalKindList: List<String> = emptyList(),
     val selectedType: BookInfoEditType = BookInfoEditType.TEXT,
+    val lockCoverUrl: Boolean = true,
     val fixedType: Boolean = false,
     val book: Book? = null,
 )
@@ -80,6 +81,7 @@ class BookInfoEditViewModel(
                     kindList = customTags,
                     originalKindList = customTags,
                     selectedType = selectedType,
+                    lockCoverUrl = it.config.lockCoverUrl,
                     fixedType = it.config.fixedType,
                     book = it
                 )
@@ -119,6 +121,10 @@ class BookInfoEditViewModel(
         _uiState.value = _uiState.value.copy(selectedType = bookType)
     }
 
+    fun onCoverLockChange(locked: Boolean) {
+        _uiState.value = _uiState.value.copy(lockCoverUrl = locked)
+    }
+
     fun onFixedTypeChange(fixed: Boolean) {
         _uiState.value = _uiState.value.copy(fixedType = fixed)
     }
@@ -150,6 +156,7 @@ class BookInfoEditViewModel(
                     BookType.text,
                 )
                 book.addType(bookType)
+                book.config.lockCoverUrl = currentState.lockCoverUrl
                 book.config.fixedType = currentState.fixedType
                 book.customCoverUrl = if (currentState.coverUrl == book.coverUrl) null else currentState.coverUrl
                 book.customIntro = if (currentState.intro == book.intro) null else currentState.intro

@@ -455,6 +455,7 @@ object LocalBook {
     }
 
     fun upBookInfo(book: Book) {
+        val locked = book.coverUrl.takeIf { book.keepCoverOnRefresh() }
         when {
             book.isLocalManga -> LocalMangaFiles.upBookCover(book)
             book.isEpub -> EpubFile.upBookInfo(book)
@@ -462,6 +463,7 @@ object LocalBook {
             book.isPdf -> PdfFile.upBookInfo(book)
             book.isMobi -> MobiFile.upBookInfo(book)
         }
+        if (locked != null) book.coverUrl = locked
     }
 
     /* 导入压缩包内的书籍 */
@@ -663,7 +665,7 @@ object LocalBook {
         onLineBook ?: return localBook
         localBook.name = onLineBook.name.ifBlank { localBook.name }
         localBook.author = onLineBook.author.ifBlank { localBook.author }
-        localBook.coverUrl = onLineBook.coverUrl
+        if (!localBook.keepCoverOnRefresh()) localBook.coverUrl = onLineBook.coverUrl
         localBook.intro =
             if (onLineBook.intro.isNullOrBlank()) localBook.intro else onLineBook.intro
         localBook.save()

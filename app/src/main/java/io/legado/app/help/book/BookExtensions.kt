@@ -627,6 +627,7 @@ fun Book.updateTo(newBook: Book): Book {
     newBook.durChapterTime = durChapterTime
     newBook.group = group
     newBook.order = order
+    if (bookUrl == newBook.bookUrl && keepCoverOnRefresh()) newBook.coverUrl = coverUrl
     newBook.customCoverUrl = customCoverUrl
     newBook.customIntro = customIntro
     newBook.customTag = customTag

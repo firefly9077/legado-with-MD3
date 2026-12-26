@@ -2074,7 +2074,7 @@ fun BookshelfPage(
                 .testTag("bookshelf_list")
                 .then(
                     if (outlineAuthors) Modifier.authorOutlines(
-                        gridState, entries, uiState, outlineColor
+                        gridState, entries, uiState, outlineColor, contentPadding
                     ) else Modifier
                 )
                 .then(
@@ -2217,11 +2217,7 @@ fun BookshelfPage(
                     bookUi.book.bookUrl,
                     bookshelfSharedCoverSourceId(sharedCoverGroupId)
                 )
-                ReorderableItem(
-                    state = reorderableState,
-                    key = entry.key,
-                    enabled = canReorderBooks
-                ) { isDragging ->
+                val renderBook: @Composable (Modifier) -> Unit = { itemModifier ->
                     val bookLocked = uiState.isBookLocked(bookUi)
                     // 锁定 ⇄ 解锁的过渡在 BookItem 内部完成：封面走模糊深度、文字走占位替换。
                     // 不在这一层整体模糊，是因为整体 blur 会把封面圆角与阴影一起糊掉。
@@ -2233,38 +2229,7 @@ fun BookshelfPage(
                             persistentListOf()
                         },
                         bookUi = bookUi,
-                        modifier = Modifier
-                            .reorderAccessibility(
-                                index = index,
-                                itemCount = displayBooks.size,
-                                enabled = canReorderBooks,
-                            ) { from, to ->
-                                onDragStarted(displayBooks)
-                                onMoveBook(from, to, displayBooks)
-                                onDragFinished()
-                            }
-                            .then(
-                                if (canReorderBooks) {
-                                    Modifier.longPressDraggableHandle(
-                                        onDragStarted = {
-                                            onDragStarted(displayBooks)
-                                            hapticFeedback.performHapticFeedback(
-                                                HapticFeedbackType.GestureThresholdActivate
-                                            )
-                                        },
-                                        onDragStopped = {
-                                            hapticFeedback.performHapticFeedback(
-                                                HapticFeedbackType.GestureEnd
-                                            )
-                                        }
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .graphicsLayer {
-                                alpha = if (isDragging) 0.5f else 1f
-                            },
+                        modifier = itemModifier,
                         layoutMode = bookshelfLayoutMode,
                         isSelected = isSelected,
                         gridStyle = bookItemGridStyle,
@@ -2305,6 +2270,38 @@ fun BookshelfPage(
                             }
                         }
                     )
+                }
+                if (!canReorderBooks) {
+                    renderBook(Modifier)
+                } else {
+                    ReorderableItem(state = reorderableState, key = entry.key) { isDragging ->
+                        renderBook(
+                            Modifier
+                                .reorderAccessibility(
+                                    index = index,
+                                    itemCount = displayBooks.size,
+                                    enabled = canReorderBooks,
+                                ) { from, to ->
+                                    onDragStarted(displayBooks)
+                                    onMoveBook(from, to, displayBooks)
+                                    onDragFinished()
+                                }
+                                .longPressDraggableHandle(
+                                    onDragStarted = {
+                                        onDragStarted(displayBooks)
+                                        hapticFeedback.performHapticFeedback(
+                                            HapticFeedbackType.GestureThresholdActivate
+                                        )
+                                    },
+                                    onDragStopped = {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                    }
+                                )
+                                .graphicsLayer {
+                                    alpha = if (isDragging) 0.5f else 1f
+                                }
+                        )
+                    }
                 }
             }
         }

@@ -188,6 +188,9 @@ data class Book(
 
     fun getUnreadChapterNum() = max(simulatedTotalChapterNum() - durChapterIndex - 1, 0)
 
+    // A missing cover may still be filled on first import or refresh.
+    fun keepCoverOnRefresh() = readConfig?.lockCoverUrl != false && !coverUrl.isNullOrBlank()
+
     fun getDisplayCover() = if (customCoverUrl.isNullOrEmpty()) coverUrl else customCoverUrl
 
     fun getDisplayIntro() = if (customIntro.isNullOrEmpty()) intro else customIntro
@@ -503,6 +506,7 @@ data class Book(
         var webtoonSidePaddingDp: Int? = null,
         var mangaBackground: String? = null,
 
+        var lockCoverUrl: Boolean = true,
         var fixedType: Boolean = false, // 固定书籍类型,不随书源更新
 
         var translationMode: Boolean = false, // 是否启用翻译阅读模式

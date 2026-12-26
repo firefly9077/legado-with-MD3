@@ -204,6 +204,7 @@ internal fun readMenuButtonInfos(context: Context): List<ReadMenuButtonInfo> = l
         context.getString(R.string.read_aloud),
     ),
     ReadMenuButtonInfo("setting", Icons.Default.Settings, context.getString(R.string.setting)),
+    ReadMenuButtonInfo("yuejian", Icons.Default.Edit, "阅笺"),
     ReadMenuButtonInfo("addBookmark", Icons.Default.Bookmark, context.getString(R.string.bookmark)),
     ReadMenuButtonInfo(
         "theme",
@@ -425,6 +426,9 @@ internal fun buildReadMenuActionDefs(
         },
         def("setting") {
             onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadStyle))
+        },
+        def("yuejian") {
+            openYuejian(context, io.legado.app.model.ReadBook.book ?: state.book)
         },
         def("addBookmark") {
             onIntent(ReadBookIntent.AddBookmark)

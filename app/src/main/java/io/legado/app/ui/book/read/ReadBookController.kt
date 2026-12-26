@@ -2292,6 +2292,8 @@ class ReadBookController(
 
             val items = mutableListOf<ActionMenuItem>()
             items.add(ActionMenuItem(R.id.menu_copy, activity.getString(android.R.string.copy)))
+            items.add(ActionMenuItem(R.id.menu_yuejian, "阅笺",
+                iconDrawable = androidx.core.content.ContextCompat.getDrawable(activity, R.drawable.ic_yuejian)))
             items.add(ActionMenuItem(R.id.menu_share_str, activity.getString(R.string.share)))
             items.add(ActionMenuItem(R.id.menu_browser, activity.getString(R.string.browser)))
             items.add(ActionMenuItem(R.id.menu_aloud, activity.getString(R.string.read_aloud)))
@@ -2426,6 +2428,10 @@ class ReadBookController(
             }
         } else {
             when (item.id) {
+                R.id.menu_yuejian -> {
+                    activity.sendToClip(selectedText)
+                    openYuejian(activity, ReadBook.book)
+                }
                 R.id.menu_copy -> activity.sendToClip(selectedText)
                 R.id.menu_share_str -> activity.share(selectedText)
                 R.id.menu_browser -> {
@@ -3501,6 +3507,7 @@ data class ActionMenuItem(
             if (comp != null) "${comp.packageName}/${comp.className}" else title
         } else {
             when (id) {
+                R.id.menu_yuejian -> "menu_yuejian"
                 R.id.menu_copy -> "menu_copy"
                 R.id.menu_share_str -> "menu_share_str"
                 R.id.menu_browser -> "menu_browser"

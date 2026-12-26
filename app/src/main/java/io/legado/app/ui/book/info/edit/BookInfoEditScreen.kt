@@ -256,6 +256,13 @@ fun BookInfoEditContent(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
+        SwitchSettingItem(
+            title = "锁定封面链接",
+            description = "刷新时保留已有链接，仍可手动更换封面",
+            checked = uiState.lockCoverUrl,
+            onCheckedChange = viewModel::onCoverLockChange
+        )
+        Spacer(modifier = Modifier.height(8.dp))
         AppTextField(
             value = uiState.sourceKindList.joinToString(", "),
             onValueChange = {},

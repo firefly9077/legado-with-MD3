@@ -559,6 +559,7 @@ internal val ReadBookButtonIds = listOf(
     "eye_protection",
     "setting",
     "addBookmark",
+    "yuejian",
     "theme",
     "prev_chapter",
     "next_chapter",
