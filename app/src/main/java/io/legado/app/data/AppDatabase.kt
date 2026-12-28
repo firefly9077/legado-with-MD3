@@ -79,6 +79,7 @@ import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.data.entities.BookCharacterRelation
 import io.legado.app.data.entities.BookContentProcess
 import io.legado.app.data.entities.BookGroup
+import io.legado.app.data.entities.ShelfArrival
 import io.legado.app.data.entities.BookKnowledgeEntry
 import io.legado.app.data.entities.BookMarking
 import io.legado.app.data.entities.ReadAloudAudioDownload
@@ -138,9 +139,9 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 138,
+    version = 139,
     exportSchema = true,
-    entities = [Book::class, BookSeries::class, BookGroup::class, BookSource::class, BookChapter::class,
+    entities = [Book::class, BookSeries::class, BookGroup::class, ShelfArrival::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
         RssSource::class, Bookmark::class, RssArticle::class,
         RssReadRecord::class, ReadRecordDetail::class, ReadRecordSession::class,
@@ -295,6 +296,7 @@ val appDb by lazy {
         // 纯建表，AutoMigration 可以处理。
         AutoMigration(from = 136, to = 137),
         AutoMigration(from = 137, to = 138),
+        AutoMigration(from = 138, to = 139),
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -364,6 +366,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
 
             override fun onOpen(db: SupportSQLiteDatabase) {
+                installShelfArrivalTriggers(db)
                 // 伴生分组默认隐藏，仅「全部」默认显示；已有数据库不受影响，用户仍可在分组管理中手动开启
                 @Language("sql")
                 val insertBookGroupAllSql = """

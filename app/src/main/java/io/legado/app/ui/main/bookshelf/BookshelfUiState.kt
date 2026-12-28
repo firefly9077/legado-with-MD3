@@ -65,6 +65,7 @@ sealed interface BookshelfIntent {
     data object ToggleEditMode : BookshelfIntent
     data object ExitEditMode : BookshelfIntent
     data object ClearSelection : BookshelfIntent
+    data class JumpToAuthor(val columns: Int) : BookshelfIntent
     data object SelectAllVisible : BookshelfIntent
     data object InvertVisibleSelection : BookshelfIntent
     data class ToggleBookSelection(val bookUrl: String) : BookshelfIntent

@@ -65,6 +65,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
@@ -860,6 +861,7 @@ fun BookshelfScreen(
                 uiState = uiState,
                 onIntent = onIntent,
                 onExitEditMode = exitEditMode,
+                gridState = groupGridStates[uiState.selectedGroupId],
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { selectionOverlayHeight = with(density) { it.height.toDp() } },
@@ -1449,6 +1451,7 @@ internal fun BookshelfSelectionOverlay(
     uiState: BookshelfUiState,
     onIntent: (BookshelfIntent) -> Unit,
     onExitEditMode: () -> Unit,
+    gridState: LazyGridState? = null,
     modifier: Modifier = Modifier,
 ) {
     val hostBottomOverlayPadding = LocalBottomOverlayPadding.current
@@ -1462,6 +1465,7 @@ internal fun BookshelfSelectionOverlay(
                 uiState = uiState,
                 onIntent = onIntent,
                 onExitEditMode = onExitEditMode,
+                gridState = gridState,
                 // 父级浮动导航的留白已包含它实际使用的系统底部 inset。
                 modifier = Modifier
                     .padding(bottom = hostBottomOverlayPadding + 16.dp)
@@ -1476,6 +1480,7 @@ private fun BookshelfSelectionBar(
     uiState: BookshelfUiState,
     onIntent: (BookshelfIntent) -> Unit,
     onExitEditMode: () -> Unit,
+    gridState: LazyGridState? = null,
     modifier: Modifier = Modifier,
 ) {
     val selectedBookUrls = uiState.selectedBookUrls
@@ -1529,6 +1534,13 @@ private fun BookshelfSelectionBar(
         ),
         secondaryActions = secondaryActions,
         leadingAction = download,
+        extraAction = if (hasSelection && !uiState.isSearch) {
+            ActionItem("跳转作者", Icons.Default.Person) {
+                val columns = gridState?.layoutInfo?.visibleItemsInfo
+                    ?.maxOfOrNull { it.column + 1 } ?: 1
+                onIntent(BookshelfIntent.JumpToAuthor(columns.coerceAtLeast(1)))
+            }
+        } else null,
     )
 }
 
@@ -2037,12 +2049,15 @@ fun BookshelfPage(
                 }
             )
     ) {
+        val outlineAuthors = isGridMode && !uiState.isSearch &&
+            uiState.groups.any { it.groupId == sharedCoverGroupId && it.aggregateAuthors }
+        val labelSpace = if (outlineAuthors) 22.dp else 0.dp
         val contentPadding = adaptiveContentPaddingBookshelfCoverGrid(
-            top = paddingValues.calculateTopPadding(),
+            top = paddingValues.calculateTopPadding() + labelSpace,
             bottom = bookshelfPageBottomPadding(uiState.useRaisedBottomInset, bottomOverlayPadding),
             immersive = immersiveGrid,
         )
-        val verticalSpacing = if (isGridMode) gridSpacing else 0.dp
+        val verticalSpacing = if (isGridMode) maxOf(gridSpacing, labelSpace) else 0.dp
         val diagonalHeight = diagonalBookshelfHeaderHeight(
             viewportHeight = diagonalViewportHeight,
             spacing = BookshelfLeadingVerticalPadding * 2 + verticalSpacing,
@@ -2059,9 +2074,30 @@ fun BookshelfPage(
         } else {
             null
         }
-        val outlineColor = LegadoTheme.colorScheme.primary
-        val outlineAuthors = isGridMode && !uiState.isSearch &&
-            uiState.groups.any { it.groupId == sharedCoverGroupId && it.aggregateAuthors }
+        val scheme = LegadoTheme.colorScheme
+        val outline = if (outlineAuthors) {
+            val count = resolveBookshelfColumnCount(
+                availableWidthDp = (maxWidth - seriesEdgeInset * 2).value,
+                spacingDp = gridSpacing.value,
+                fixedColumns = columns.takeIf { uiState.settings.bookshelfGridFixedColumns },
+                minCellWidthDp = (uiState.settings.bookshelfGridCoverWidth + coverItemPadding * 2).toFloat()
+            )
+            val cells = remember(displayBooks, entries, count, uiState.privateAccess, uiState.privateSettings) {
+                val panels = mutableSetOf<Int>()
+                val authors = if (!collapseSeries) {
+                    displayBooks.map { if (uiState.isBookLocked(it)) null else shelfAuthor(it.book.author) }
+                } else entries.mapIndexed { i, entry ->
+                    if (entry is BookshelfEntry.SeriesPanel) panels.add(i)
+                    val book = (entry as? BookshelfEntry.Single)?.item
+                    if (book == null || uiState.isBookLocked(book)) null else shelfAuthor(book.book.author)
+                }
+                authorRegions(authors, count, panels)
+            }
+            Modifier.authorOutlines(
+                gridState, entries, cells, contentPadding, gridSpacing,
+                scheme.primary, scheme.onPrimary, scheme.tertiary, scheme.onTertiary,
+            )
+        } else Modifier
         FastScrollLazyVerticalGrid(
             columns = gridCells,
             state = gridState,
@@ -2072,11 +2108,7 @@ fun BookshelfPage(
                     testTagsAsResourceId = true
                 }
                 .testTag("bookshelf_list")
-                .then(
-                    if (outlineAuthors) Modifier.authorOutlines(
-                        gridState, entries, uiState, outlineColor, contentPadding
-                    ) else Modifier
-                )
+                .then(outline)
                 .then(
                     with(sharedTransitionScope) {
                         if (this != null) Modifier.skipToLookaheadSize() else Modifier

@@ -6,6 +6,12 @@ import kotlinx.coroutines.flow.Flow
 
 class BookGroupRepository(private val bookGroupDao: BookGroupDao) {
 
+    suspend fun arrivalOrder(groupId: Long): Map<String, Long> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            bookGroupDao.clearDeletedArrivals()
+            bookGroupDao.arrivals(groupId.coerceAtLeast(0L)).associate { it.bookUrl to it.serial }
+        }
+
     suspend fun saveShelfOrder(groupId: Long, urls: List<String>, descending: Boolean) =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             bookGroupDao.saveShelfOrder(groupId, urls, descending)

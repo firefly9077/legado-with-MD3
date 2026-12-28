@@ -825,6 +825,7 @@ class BookshelfViewModel(
             BookshelfIntent.ToggleEditMode -> toggleEditMode()
             BookshelfIntent.ExitEditMode -> exitEditMode()
             BookshelfIntent.ClearSelection -> clearSelection()
+            is BookshelfIntent.JumpToAuthor -> jumpToAuthor(intent.columns)
             BookshelfIntent.SelectAllVisible -> selectAllVisible()
             BookshelfIntent.InvertVisibleSelection -> invertVisibleSelection()
             is BookshelfIntent.ToggleBookSelection -> toggleBookSelection(intent.bookUrl)
@@ -1159,6 +1160,48 @@ class BookshelfViewModel(
             updateBooksGroupUseCase.replaceGroup(bookUrls, groupId)
         }.onError {
             showMessage("更新分组失败\n${it.localizedMessage}")
+        }
+    }
+
+    private var placingBooks = false
+
+    private fun jumpToAuthor(columns: Int) {
+        val state = uiState.value
+        if (placingBooks || !state.isEditMode || state.isSearch || state.selectedBookUrls.isEmpty()) return
+        if (draggingBooksFlow.value != null || pendingSavedBooksFlow.value != null) {
+            showMessage("请等上一次排序保存后再试")
+            return
+        }
+        val groupId = state.selectedGroupId
+        val selected = state.selectedBookUrls
+        placingBooks = true
+        execute {
+            val arrivals = bookGroupRepository.arrivalOrder(groupId)
+            val books = state.items
+            val authors = books.map { if (state.isBookLocked(it)) null else shelfAuthor(it.book.author) }
+            val order = authorPlacement(
+                authors, columns, books.map { it.book.bookUrl in selected },
+                books.map { arrivals[it.book.bookUrl] ?: 0L }
+            )
+            if (order.matched == 0) return@execute "未找到可归位的同作者书籍"
+            if (order.indices.indices.all { order.indices[it] == it }) return@execute "已在对应作者旁边"
+            val latest = uiState.value
+            if (latest.selectedGroupId != groupId || latest.isSearch || !latest.isEditMode ||
+                latest.items != books || latest.selectedBookUrls != selected ||
+                latest.privateAccess != state.privateAccess || latest.bookshelfSortOrder != state.bookshelfSortOrder
+            ) return@execute "书架发生变化，请重新选择"
+            bookGroupRepository.saveShelfOrder(
+                groupId, order.indices.map { books[it].book.bookUrl }, state.bookshelfSortOrder == 1
+            )
+            val skipped = selected.size - order.matched
+            "已按作者归位 ${order.matched} 本，使用手动排序" +
+                if (skipped > 0) "，跳过 $skipped 本" else ""
+        }.onSuccess { message ->
+            placingBooks = false
+            showMessage(message)
+        }.onError {
+            placingBooks = false
+            showMessage("归位失败，${it.localizedMessage}")
         }
     }
 

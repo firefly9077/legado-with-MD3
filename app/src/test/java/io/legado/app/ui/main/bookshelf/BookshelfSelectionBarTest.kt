@@ -105,6 +105,8 @@ class BookshelfSelectionBarTest {
         assertTitleInset()
         exit.assertIsDisplayed()
         assertTrue(exit.getUnclippedBoundsInRoot().bottom <= root.getUnclippedBoundsInRoot().bottom - footerPadding)
+        val jump = compose.onNode(hasClickAction() and hasContentDescription("跳转作者"))
+        jump.assertDoesNotExist()
         download.assertDoesNotExist()
         selectAll.performClick()
         button(R.string.invert_selection).performClick()
@@ -117,6 +119,8 @@ class BookshelfSelectionBarTest {
             )
         }
 
+        jump.assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(BookshelfIntent.JumpToAuthor(1), intents.last()) }
         download.performClick()
         fun chooseOverflowAction(id: Int) {
             button(R.string.more_menu).performClick()

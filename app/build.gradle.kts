@@ -131,7 +131,7 @@ android {
             if (customInstall) {
                 applicationIdSuffix = ".debug"
                 signingConfig = signingConfigs.getByName("debug")
-                versionNameSuffix = "-custom3"
+                versionNameSuffix = "-custom4"
             } else if (project.hasProperty("RELEASE_STORE_FILE")) {
                 signingConfig = signingConfigs.getByName("myConfig")
             }

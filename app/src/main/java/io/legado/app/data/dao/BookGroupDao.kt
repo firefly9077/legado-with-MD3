@@ -11,6 +11,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookGroupDao {
+    @Query("SELECT * FROM shelf_arrivals WHERE groupId = :groupId")
+    fun arrivals(groupId: Long): List<io.legado.app.data.entities.ShelfArrival>
+
+    @Query("DELETE FROM shelf_arrivals WHERE NOT EXISTS (SELECT 1 FROM books b WHERE b.bookUrl = shelf_arrivals.bookUrl)")
+    fun clearDeletedArrivals()
+
     @Query("UPDATE books SET `order` = :position WHERE bookUrl = :url AND `order` != :position")
     fun setShelfPosition(url: String, position: Int)
 

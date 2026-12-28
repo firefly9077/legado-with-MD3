@@ -98,6 +98,7 @@ fun SelectionBottomBar(
      * 默认 null ⇒ 现有调用点（书架/目录/搜索等）逐字不变。
      */
     leadingAction: ActionItem? = null,
+    extraAction: ActionItem? = null,
 ) {
     val safeModifier = modifier
         .windowInsetsPadding(
@@ -124,6 +125,7 @@ fun SelectionBottomBar(
                 primaryAction = primaryAction,
                 secondaryActions = secondaryActions,
                 leadingAction = leadingAction,
+                extraAction = extraAction,
             )
             return
         }
@@ -137,6 +139,7 @@ fun SelectionBottomBar(
             primaryAction = primaryAction,
             secondaryActions = secondaryActions,
             leadingAction = leadingAction,
+            extraAction = extraAction,
         )
         ComposeEngine.Oxygen, ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui -> MaterialSelectionBottomBar(
             modifier = safeModifier,
@@ -145,6 +148,7 @@ fun SelectionBottomBar(
             primaryAction = primaryAction,
             secondaryActions = secondaryActions,
             leadingAction = leadingAction,
+            extraAction = extraAction,
         )
     }
 }
@@ -168,6 +172,7 @@ private fun MiuixSelectionBottomBar(
     primaryAction: ActionItem,
     secondaryActions: List<ActionItem>,
     leadingAction: ActionItem?,
+    extraAction: ActionItem?,
 ) {
     val selectAllDescription = stringResource(R.string.select_all)
     val invertSelectionDescription = stringResource(R.string.invert_selection)
@@ -187,7 +192,7 @@ private fun MiuixSelectionBottomBar(
             MiuixSelectionAction(onSelectInvert, Icons.Default.Refresh, invertSelectionDescription, iconTint)
 
             // 前导动作（可选）：反选之后、主操作之前
-            leadingAction?.let { action ->
+            listOfNotNull(leadingAction, extraAction).forEach { action ->
                 MiuixSelectionAction(action.onClick, action.icon, action.text, iconTint)
             }
 
@@ -251,6 +256,7 @@ private fun CouiSelectionBottomBar(
     primaryAction: ActionItem,
     secondaryActions: List<ActionItem>,
     leadingAction: ActionItem?,
+    extraAction: ActionItem?,
 ) {
     val renderer = rememberCouiCapsuleRenderer()
     if (renderer == null) {
@@ -261,6 +267,7 @@ private fun CouiSelectionBottomBar(
             primaryAction = primaryAction,
             secondaryActions = secondaryActions,
             leadingAction = leadingAction,
+            extraAction = extraAction,
         )
         return
     }
@@ -282,7 +289,7 @@ private fun CouiSelectionBottomBar(
         }
 
         // 前导动作（可选）：反选之后、主操作之前
-        leadingAction?.let { action ->
+        listOfNotNull(leadingAction, extraAction).forEach { action ->
             FloatingToolbarItem(onClick = action.onClick) {
                 CouiToolbarActionIcon(action.icon, action.text)
             }
@@ -333,6 +340,7 @@ private fun MaterialSelectionBottomBar(
     primaryAction: ActionItem,
     secondaryActions: List<ActionItem>,
     leadingAction: ActionItem?,
+    extraAction: ActionItem?,
 ) {
     val selectAllDescription = stringResource(R.string.select_all)
     val invertSelectionDescription = stringResource(R.string.invert_selection)
@@ -352,7 +360,7 @@ private fun MaterialSelectionBottomBar(
                 contentDescription = invertSelectionDescription,
             )
             // 前导动作（可选）：反选之后、主操作之前
-            leadingAction?.let { action ->
+            listOfNotNull(leadingAction, extraAction).forEach { action ->
                 MediumPlainButton(
                     onClick = action.onClick,
                     icon = action.icon,
